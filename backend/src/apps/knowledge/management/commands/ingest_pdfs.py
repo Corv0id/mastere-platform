@@ -39,7 +39,7 @@ from pgvector.psycopg2 import register_vector
 
 from src.apps.knowledge.models import KnowledgeChunk, KnowledgeDocument
 
-DEFAULT_PDF_DIR = "/Users/dali/Documents/mastersdocs"
+DEFAULT_PDF_DIR = os.environ.get("KNOWLEDGE_PDF_DIR", "data/pdfs")
 DEFAULT_MODEL = os.environ.get("KNOWLEDGE_EMBED_MODEL", "qwen3-embedding:4b")
 DEFAULT_DIM = int(os.environ.get("KNOWLEDGE_EMBED_DIM", "1024"))
 DEFAULT_OLLAMA = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")

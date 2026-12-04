@@ -64,6 +64,7 @@ Other seed commands: `seed_reference_data`, `seed_masters_with_criteria`.
 | `OLLAMA_BASE_URL` | Ollama server (default `http://localhost:11434`) |
 | `KNOWLEDGE_EMBED_MODEL`, `KNOWLEDGE_EMBED_DIM` | Embedding model and dimension (default `qwen3-embedding:4b`, 1024) |
 | `KNOWLEDGE_GEN_MODEL` | Generation model for the assistant |
+| `KNOWLEDGE_PDF_DIR` | Folder of source PDFs for `ingest_pdfs` (default `data/pdfs`, relative to `backend/`) |
 | `KNOWLEDGE_TOP_N`, `KNOWLEDGE_MIN_SCORE` | Number of passages retrieved and the similarity floor |
 
 ## Knowledge assistant (RAG)
@@ -75,7 +76,8 @@ the source file and page.
 
 ```bash
 # Build the corpus (requires Ollama and Tesseract with the Arabic pack)
-poetry run python manage.py ingest_pdfs --pdf-dir <folder-with-pdfs> [--dry-run] [--force]
+# PDFs are read from backend/data/pdfs by default (git-ignored); override with --pdf-dir or KNOWLEDGE_PDF_DIR
+poetry run python manage.py ingest_pdfs [--pdf-dir <folder>] [--dry-run] [--force]
 
 # Inspect retrieval only
 poetry run python manage.py retrieve "documents requis"

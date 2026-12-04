@@ -8,6 +8,7 @@
 *.sql
 *.sqlite3
 media/
+backend/data/
 
 # python
 __pycache__/
