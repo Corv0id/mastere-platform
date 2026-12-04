@@ -5,6 +5,11 @@ coordinators review and approve, admins follow rankings and broadcast notificati
 **AI assistant** that answers candidates' questions from the official admission PDFs, citing the
 exact document and page for every claim.
 
+## Demo
+
+<!-- Demo video: on github.com, edit this file and drag the MP4 onto this line -->
+_Demo video coming soon._
+
 ```
 .
 ├── backend/    Django 5 + DRF API, PostgreSQL/pgvector, Redis, Channels (WebSockets)
