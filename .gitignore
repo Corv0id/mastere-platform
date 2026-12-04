@@ -1,0 +1,25 @@
+# secrets & local env
+.env
+.env.*
+!.env.example
+
+# data dumps / local databases
+*.dump
+*.sql
+*.sqlite3
+media/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+
+# node
+node_modules/
+dist/
+.output/
+
+# os / editors
+.DS_Store
+.idea/
+.vscode/
