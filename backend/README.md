@@ -1,248 +1,116 @@
-# Mastere Backend
+# Backend
 
-Backend de la plateforme de gestion des candidatures aux masters.
+Django REST API for the Mastère platform: authentication, role-based access control, candidate
+profiles, applications, document review, eligibility & ranking, notifications, and the RAG
+**knowledge assistant**.
 
 ## Stack
 
-- Python 3.11
-- Django 5.2
-- Django REST Framework
-- PostgreSQL
-- Poetry
-- JWT
-- Pydantic DTOs
-- pytest / pytest-django
-- Redis prévu pour les composants asynchrones
+Python 3.11 · Django 5.2 · Django REST Framework · PostgreSQL 16 + pgvector · Redis ·
+Channels/Daphne (WebSockets) · JWT · Pydantic DTOs · pytest · Poetry · Ollama (local LLMs)
 
-## Milestone livré
+## Apps (`src/apps/`)
 
-### Migration ORM
+| App | Purpose |
+|---|---|
+| `authentication` | Register, login (email / ID number / phone + OTP), token refresh, password reset, account activation |
+| `authorization` | RBAC: roles, permissions, user-role assignment (`AUTH_*` tables are the source of truth) |
+| `users` | User identity (`MST_USERS`) and provisioning |
+| `candidate_profile` | Candidate profile, academic record (licence years, diplomas) |
+| `masters` | Master's programs and their admission criteria |
+| `applications` | Applications, eligibility checks and ranking |
+| `eligibility`, `scoring` | Eligibility rules and score computation |
+| `coordinator` | Coordinator review: approve a file or request a revision |
+| `administrator`, `dashboard_stats` | Admin tools and statistics |
+| `documents` | Document upload and review workflow (versions + audit trail; files stored by `storage_key`, never in the DB) |
+| `notifications` | In-app and email notifications |
+| `websocket_events` | Real-time notifications over WebSockets |
+| `reference_data` | Reference lists (licence types, etc.) |
+| `knowledge` | RAG assistant: PDF ingestion, retrieval, cited answer generation |
 
-- Les modèles métier `MST_*` sont mappés avec Django ORM et restent `managed = False` lorsqu'ils représentent des tables legacy.
-- Django ORM est utilisé pour les accès applicatifs courants.
-- Prisma reste conservé comme artefact de référence pendant la migration, mais n'est plus utilisé par le code runtime Django.
+## API
 
-### Authentication
+All routes live under `/api/v1/`:
 
-- Endpoints DRF pour register, login, OTP, reset password, refresh token et profil.
-- Authentification JWT DRF via `JWTAuthentication`.
-- Le modèle utilisateur custom reste compatible avec `MST_USERS`.
-- Aucun champ Django Auth supplémentaire n'est imposé à `MST_USERS`.
+`auth/` · `users/` · `authorization/` · `candidates/` · `masters/` · `applications/` ·
+`eligibility/` · `coordinator/` · `documents/` · `notifications/` · `reference-data/` ·
+`knowledge/`
 
-### Authorization / RBAC
+WebSocket: `/ws/notifications/` (authenticated with the JWT).
 
-- Modèles Django gérés pour `AUTH_ROLES`, `AUTH_PERMISSIONS`, `AUTH_ROLE_PERMISSIONS` et `AUTH_USER_ROLES`.
-- `AUTH_*` est la source de vérité des autorisations.
-- `MST_USERS.role` est conservé uniquement pour compatibilité legacy.
-- Permissions DRF composables : rôles, permissions, permissions multiples et ownership.
-- Protection des rôles système et blocage de l'auto-attribution du rôle `ADMIN`.
-- Seed RBAC préparé dans `authorization/0002_seed_rbac`.
+## Setup
 
-### Documents
-
-- `MST_DOCUMENTS` reste inchangée et `managed = False`.
-- Le workflow documentaire est porté par des tables Django séparées :
-  - `DOCUMENT_VERSIONS`
-  - `DOCUMENT_AUDIT_EVENTS`
-- Statuts : `PENDING_REVIEW`, `APPROVED`, `REJECTED`.
-- Historique des remplacements, reviewer, date de revue, motif de rejet et audit.
-- Migration préparée dans `documents/0001_document_workflow`.
-- Aucun contenu binaire n'est stocké dans PostgreSQL ; le modèle conserve une référence `storage_key`.
-
-## Prérequis
-
-- Python 3.11+
-- Poetry
-- PostgreSQL accessible
-- Git
-
-Pour utiliser PostgreSQL avec Docker, Docker Desktop doit être installé.
-
-## Installation locale
-
-Depuis la racine du projet :
-
-```powershell
+```bash
 poetry install --with dev --no-root
-Copy-Item .env.example .env
-```
-
-Modifiez ensuite `.env` avec les identifiants PostgreSQL adaptés à votre environnement.
-
-Variables importantes :
-
-```dotenv
-DEBUG=True
-SECRET_KEY=change-me
-DATABASE_URL=postgresql://postgres:password@localhost:5432/mastere_backend_db
-DJANGO_SETTINGS_MODULE=src.config.settings.development
-JWT_SECRET_KEY=change-me
-JWT_ACCESS_TOKEN_EXPIRE_MINUTES=30
-JWT_REFRESH_TOKEN_EXPIRE_DAYS=7
-```
-
-Ne commitez jamais `.env`. Utilisez `.env.example` comme modèle sans secret.
-
-## Vérifications sans modification de base
-
-Ces commandes ne modifient pas PostgreSQL :
-
-```powershell
-poetry run python manage.py check
-poetry run python -m compileall -q src manage.py
-poetry run pytest -q
-poetry run python manage.py showmigrations
-```
-
-## Lancer le serveur Django
-
-```powershell
-poetry run python manage.py runserver 127.0.0.1:8000
-```
-
-API principale :
-
-```text
-http://127.0.0.1:8000/api/v1/
-```
-
-Health check applicatif à ajouter selon le module concerné. Les routes actuellement déclarées peuvent être inspectées avec le resolver Django si `show_urls` n'est pas installé.
-
-## Routes principales
-
-### Authentication
-
-```text
-POST /api/v1/auth/register
-POST /api/v1/auth/login
-POST /api/v1/auth/login/id-number
-POST /api/v1/auth/login/phone
-POST /api/v1/auth/otp/verify
-POST /api/v1/auth/token/refresh
-POST /api/v1/auth/password/forgot
-POST /api/v1/auth/password/reset
-GET  /api/v1/auth/me
-PATCH /api/v1/auth/me
-```
-
-### Authorization
-
-```text
-GET    /api/v1/authorization/permissions
-GET    /api/v1/authorization/roles
-POST   /api/v1/authorization/roles
-GET    /api/v1/authorization/roles/{pubkey}
-PATCH  /api/v1/authorization/roles/{pubkey}
-DELETE /api/v1/authorization/roles/{pubkey}
-POST   /api/v1/authorization/users/roles
-DELETE /api/v1/authorization/users/{user_pubkey}/roles/{role_code}
-```
-
-### Documents
-
-```text
-GET  /api/v1/documents/me
-POST /api/v1/documents/upload
-GET  /api/v1/documents/review/pending
-GET  /api/v1/documents/{pubkey}
-POST /api/v1/documents/{pubkey}/approve
-POST /api/v1/documents/{pubkey}/reject
-```
-
-## Migrations
-
-Les migrations Django sont la seule voie prévue pour créer les nouvelles tables Django.
-
-État connu du milestone :
-
-```text
-authorization 0001_initial       appliquée dans l'environnement contrôlé
-authorization 0002_seed_rbac    préparée, application à valider
-documents 0001_document_workflow préparée, application à valider
-```
-
-Dans un environnement neuf, après vérification de la base et autorisation explicite :
-
-```powershell
+cp .env.example .env                 # fill in the values
+docker compose up -d db redis        # PostgreSQL (pgvector) + Redis
 poetry run python manage.py migrate
+poetry run python manage.py seed_db  # demo data + local test accounts (printed at the end)
+poetry run python manage.py runserver 127.0.0.1:8001
 ```
 
-Cette commande peut créer les tables Django managées. Elle ne doit pas être exécutée contre une base de production sans plan de migration validé.
+Other seed commands: `seed_reference_data`, `seed_masters_with_criteria`.
 
-Pendant la phase contrôlée actuelle, ne lancez pas automatiquement `migrate`, `migrate --fake`, `migrate --fake-initial`, `prisma migrate` ou `prisma db push`.
+### Main environment variables
 
-Les tables legacy `MST_*` ne doivent pas être recréées, renommées ou supprimées.
+| Variable | Purpose |
+|---|---|
+| `SECRET_KEY`, `JWT_SECRET_KEY` | Django and JWT signing keys |
+| `DATABASE_URL`, `POSTGRES_*` | Database connection |
+| `REDIS_URL` | Channels layer |
+| `FRONTEND_URL` | Used in emails (e.g. account-activation links) |
+| `EMAIL_BACKEND`, `EMAIL_*` | Email delivery (defaults to the console backend in development) |
+| `R2_*` | S3-compatible object storage for documents |
+| `OLLAMA_BASE_URL` | Ollama server (default `http://localhost:11434`) |
+| `KNOWLEDGE_EMBED_MODEL`, `KNOWLEDGE_EMBED_DIM` | Embedding model and dimension (default `qwen3-embedding:4b`, 1024) |
+| `KNOWLEDGE_GEN_MODEL` | Generation model for the assistant |
+| `KNOWLEDGE_TOP_N`, `KNOWLEDGE_MIN_SCORE` | Number of passages retrieved and the similarity floor |
 
-## Docker
+## Knowledge assistant (RAG)
 
-Le fichier `docker-compose.yml` fournit PostgreSQL et Redis.
+Pipeline: PyMuPDF text extraction → Tesseract OCR fallback (ara+eng) for garbled or scanned
+pages → chunking (~800 chars, overlap) → embeddings stored in a pgvector column → cosine
+retrieval with a minimum score → a local LLM writes an answer with `[n]` citations that resolve to
+the source file and page.
 
-```powershell
-docker compose up db redis
+```bash
+# Build the corpus (requires Ollama and Tesseract with the Arabic pack)
+poetry run python manage.py ingest_pdfs --pdf-dir <folder-with-pdfs> [--dry-run] [--force]
+
+# Inspect retrieval only
+poetry run python manage.py retrieve "documents requis"
+
+# Full question → cited answer
+poetry run python manage.py ask "Quels sont les documents requis ?" --verbose
 ```
 
-Le service backend Docker contient encore des commandes Prisma historiques dans son `command`, et le `Dockerfile` contient encore `prisma generate`. Cette configuration est un artefact de transition et ne doit pas être considérée comme le runner Django final tant que le nettoyage Docker/Prisma n'est pas validé.
+HTTP: `POST /api/v1/knowledge/ask/` (authenticated)
 
-Pour lancer le backend Django de manière contrôlée avec les dépendances locales :
-
-```powershell
-poetry run python manage.py runserver 0.0.0.0:8000
+```json
+{ "query": "Quels sont les documents requis ?", "top_n": 5 }
 ```
+
+The response has a `status` of `answered`, `answered_ungrounded` or `no_relevant_context`
+(all HTTP 200), plus `answer`, `citations[]` and `context[]`. If Ollama is unreachable the
+endpoint returns 503. Answers from a local model take several seconds.
 
 ## Tests
 
-Suite complète :
-
-```powershell
+```bash
 poetry run pytest -q
-```
-
-Tests ciblés :
-
-```powershell
-poetry run pytest src/apps/authentication/tests -q
-poetry run pytest src/apps/authorization/tests -q
-poetry run pytest src/apps/documents/tests -q
-```
-
-Les tests d'intégration nécessitant une base PostgreSQL dédiée peuvent rester désactivés tant que leur environnement de test n'est pas provisionné.
-
-## Stockage documentaire
-
-Le service de stockage expose une abstraction afin de permettre :
-
-- stockage local en développement ;
-- S3 ou MinIO en production ;
-- génération d'URL temporaires ;
-- suppression logique sans supprimer l'historique métier.
-
-Ne stockez pas les fichiers binaires dans PostgreSQL.
-
-## Sécurité
-
-- Les secrets doivent venir de l'environnement.
-- Les mots de passe ne sont jamais retournés dans les réponses API.
-- Les JWT complets, OTP et mots de passe ne doivent jamais être écrits dans les logs.
-- Les permissions doivent être vérifiées côté backend.
-- `User.role` ne doit pas être utilisé comme moteur RBAC.
-- Les accès candidats doivent être limités à leurs propres documents.
-- Les reviews documentaires sont réservées aux rôles RBAC autorisés.
-
-## Limites connues
-
-- Le module `notifications` ne fournit pas encore de provider persistant complet pour les rejets documentaires.
-- OTP et tokens de reset utilisent encore un stockage temporaire en mémoire.
-- Le stockage S3/MinIO doit encore être branché en production.
-- Le nettoyage final des commandes Prisma dans Docker est une étape séparée.
-- Les migrations préparées ne signifient pas qu'elles ont été appliquées à la base courante.
-
-## Commande de démarrage recommandée
-
-Pour le milestone actuel :
-
-```powershell
-poetry install --with dev --no-root
 poetry run python manage.py check
-poetry run pytest -q
-poetry run python manage.py runserver 127.0.0.1:8000
 ```
+
+## Notes
+
+- Legacy `MST_*` tables are mapped with `managed = False`; Django migrations only manage the
+  newer tables (`AUTH_*`, document workflow, knowledge).
+- Binary files are never stored in PostgreSQL, only storage references.
+- JWTs, OTPs and passwords are never logged.
+
+## Known limitations
+
+- OTP and password-reset tokens are kept in memory (not persistent).
+- Retrieval similarity is computed in Python; switching to a native pgvector query with an ANN
+  index is the next step for larger corpora.
+- The knowledge app has no automated tests yet.
