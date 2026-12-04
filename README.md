@@ -80,4 +80,7 @@ See `backend/README.md` and `frontend/README.md` for module-level details.
 
 ## Authors
 
-Daycem2003 · Corv0id
+Built together by [Daycem](https://github.com/Daycem2003) and [Corv0id](https://github.com/Corv0id).
+
+This repository combines the project's original backend and frontend repositories into one
+public showcase; the full development history lives in those original repositories.
