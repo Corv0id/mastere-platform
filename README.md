@@ -7,9 +7,6 @@ exact document and page for every claim.
 
 ## Demo
 
-<!-- Demo video: on github.com, edit this file and drag the MP4 onto this line -->
-
-
 https://github.com/user-attachments/assets/1d7d7dbc-e70a-4055-bbb2-40cedcfe244f
 
 
